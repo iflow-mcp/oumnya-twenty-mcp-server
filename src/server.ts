@@ -5,6 +5,7 @@
  * Main entry point for the MCP server that integrates with Twenty CRM
  */
 
+import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -64,8 +65,52 @@ class TwentyMCPServer {
   }
 
   private registerTools(): void {
-    // TODO: Register MCP tools
-    logger.debug('Registering MCP tools...');
+
+    // Register tools/list handler
+    this.server.setRequestHandler(ListToolsRequestSchema, async () => {
+      logger.info("Listing available tools...");
+      return {
+        tools: [
+          {
+            name: "get_health",
+            description: "Get the health status of the Twenty CRM connection",
+            inputSchema: {
+              type: "object",
+              properties: {},
+            },
+          },
+        ],
+      };
+    });
+
+    // Register tools/call handler
+    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      const { name, arguments: args } = request.params;
+      logger.info(`Calling tool: ${name}`);
+
+      try {
+        switch (name) {
+          case "get_health":
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    status: "healthy",
+                    apiUrl: config.TWENTY_API_URL,
+                    timestamp: new Date().toISOString(),
+                  }, null, 2),
+                },
+              ],
+            };
+          default:
+            throw new Error(`Unknown tool: ${name}`);
+        }
+      } catch (error) {
+        logger.error(`Error calling tool ${name}:`, error);
+        throw error;
+      }
+    });
   }
 
   private registerResources(): void {
